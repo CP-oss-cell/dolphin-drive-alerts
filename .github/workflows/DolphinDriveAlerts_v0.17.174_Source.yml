@@ -1,4 +1,4 @@
-name: Build Dolphin Drive Alerts v0.17.174 (Cockpit UI + Media Ducking + Priority + Per-Alert Voice + FG Verify + BYD Scanner)
+name: Build Dolphin Drive Alerts v0.17.100 (Cockpit UI + Media Ducking + Priority + Per-Alert Voice + FG Verify + BYD Scanner)
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  SOURCE_ZIP: DolphinDriveAlerts_v0.17.174_Source.zip
+  SOURCE_ZIP: DolphinDriveAlerts_v0.17.100_Source.zip
 
 jobs:
   build-apk:
@@ -36,7 +36,7 @@ jobs:
           unzip -tq "$SOURCE_ZIP" | tail -n 2
           sha256sum "$SOURCE_ZIP"
 
-      - name: Extract v0.17.174 source
+      - name: Extract v0.17.100 source
         shell: bash
         run: |
           set -euo pipefail
@@ -109,23 +109,20 @@ jobs:
             echo '⚠️ This build will not be updatable by another ephemeral-signature APK. Configure a fixed signing secret BEFORE treating an install as a long-lived baseline.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Fetch Google AI Edge EfficientDet-Lite2 INT8 TFLite model (lead_detect.tflite)
+      - name: Fetch quantized COCO SSD-MobileNetV1 TFLite model (lead_detect.tflite)
         shell: bash
         run: |
           set -euo pipefail
           ASSET_DIR="$PROJECT_ROOT/app/src/main/assets"
           mkdir -p "$ASSET_DIR"
           if [ ! -f "$ASSET_DIR/lead_detect.tflite" ]; then
-            echo "Downloading official Google AI Edge EfficientDet-Lite2 INT8 model (mAP 33.97%)..."
-            if curl -fsSL --retry 3 --connect-timeout 20 -o "$ASSET_DIR/lead_detect.tflite"               "https://storage.googleapis.com/ai-edge/interpreter-samples/object_detection/android/efficientdet_lite2.tflite" && [ -s "$ASSET_DIR/lead_detect.tflite" ]; then
-              ls -lh "$ASSET_DIR/lead_detect.tflite"
-            elif curl -fsSL --retry 3 --connect-timeout 15 -o /tmp/ssd_mobilenet_v1_quant.zip               "https://storage.googleapis.com/download.tensorflow.org/models/tflite/coco_ssd_mobilenet_v1_1.0_quant_2018_06_29.zip"; then
-              echo "::warning::EfficientDet-Lite2 download failed; falling back to SSD-MobileNetV1 INT8."
+            echo "Downloading official Google TFLite SSD-MobileNetV1 INT8 model..."
+            if curl -fsSL --retry 3 --connect-timeout 15 -o /tmp/ssd_mobilenet_v1_quant.zip               "https://storage.googleapis.com/download.tensorflow.org/models/tflite/coco_ssd_mobilenet_v1_1.0_quant_2018_06_29.zip"; then
               unzip -jo /tmp/ssd_mobilenet_v1_quant.zip detect.tflite -d "$ASSET_DIR"
               mv -f "$ASSET_DIR/detect.tflite" "$ASSET_DIR/lead_detect.tflite"
               ls -lh "$ASSET_DIR/lead_detect.tflite"
             else
-              echo "::warning::TFLite model download skipped; app will automatically use night taillight fallback."
+              echo "::warning::TFLite model download skipped; app will automatically use night taillight & 3-filter fallback."
             fi
           fi
 
@@ -136,8 +133,10 @@ jobs:
           cd "$PROJECT_ROOT"
           python3 tools/verify_v01746_core_kotlin.py
           python3 tools/verify_v01782_realcar_fix.py
-                    python3 tools/verify_v01784_oem_dock_and_margins.py
-                    python3 tools/verify_v01788_realcar_overhaul.py
+          python3 tools/verify_v01783_dock_overscan_recents.py
+          python3 tools/verify_v01784_oem_dock_and_margins.py
+          python3 tools/verify_v01786_freeform_test.py
+          python3 tools/verify_v01788_realcar_overhaul.py
           python3 tools/verify_v01789_cockpit_ui_overhaul.py
           if command -v kotlinc >/dev/null 2>&1; then
             kotlinc app/src/main/java/com/byd/dolphin/drivealerts/automation/IgnitionWakePolicy.kt tools/tests/r028/IgnitionWakePolicyTest.kt -include-runtime -d /tmp/dda-r028-ignition-test.jar
@@ -236,7 +235,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_ROOT"
-          gradle --no-daemon --refresh-dependencies --stacktrace --warning-mode all :app:assembleDebug | tee -a "$GITHUB_WORKSPACE/gradle-build.log"
+          gradle --no-daemon --stacktrace --warning-mode all :app:assembleDebug | tee -a "$GITHUB_WORKSPACE/gradle-build.log"
           echo 'Debug APK completed. Checking that it was signed with the exact configured keystore.'
 
       - name: Package APK and verification files
@@ -300,8 +299,8 @@ jobs:
           echo "$BADGING" | grep -F "versionName='$EXPECTED_NAME'" >/dev/null || { echo "::error::APK and Gradle versionName differ"; exit 1; }
           echo "APK_VERSION_MATCH: $EXPECTED_NAME (code $EXPECTED_CODE)" >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "$SIGNING_CERT_SHA256" > "$GITHUB_WORKSPACE/dist/BUILT_APK_CERT_SHA256.txt"
-          cp "$APK" "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.174-SIGNED.apk"
-          sha256sum "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.174-SIGNED.apk" > "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.174-SIGNED.apk.sha256"
+          cp "$APK" "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.100-SIGNED.apk"
+          sha256sum "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.100-SIGNED.apk" > "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.100-SIGNED.apk.sha256"
           cp "$PROJECT_ROOT/R028_IGNITION_AUDIT_AND_CAPTURE_RELIABILITY_KO.md" "$GITHUB_WORKSPACE/dist/"
           cp "$PROJECT_ROOT/INTEGRATION_V0173_EQ_SOUND_FOCUS_KO.md" "$GITHUB_WORKSPACE/dist/"
           cp "$PROJECT_ROOT/INTEGRATION_V0175_CAPTURE_RECONNECT_KO.md" "$GITHUB_WORKSPACE/dist/"
@@ -392,12 +391,12 @@ jobs:
           echo '--- dist ---'
           ls -lah "$GITHUB_WORKSPACE/dist"
           echo '--- APK SHA256 ---'
-          cat "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.174-SIGNED.apk.sha256"
+          cat "$GITHUB_WORKSPACE/dist/DolphinDriveAlerts_v0.17.100-SIGNED.apk.sha256"
 
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DolphinDriveAlerts_v0.17.174-SIGNED
+          name: DolphinDriveAlerts_v0.17.100-SIGNED
           path: dist/*
           if-no-files-found: error
           retention-days: 30
